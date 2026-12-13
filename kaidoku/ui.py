@@ -382,7 +382,8 @@ def summary_table(results: list[dict], missing: list[str], show_all: bool = Fals
     has_stack = any(r.get("stack") for r in results)  # only show the column when a profile is in use
     has_found = any(r.get("found_on") for r in results)  # only when CVEs came from monomi
     has_needs = any(r.get("preconditions") for r in results)  # v0.10: only when a CVE needs something
-    has_tier = any((r.get("tier") or {}).get("label") for r in results)   # v0.14.0: only when a CVE has one
+    # v0.14.0: only when a CVE is more than "other" (v0.14.1: "other" has a label now)
+    has_tier = any((r.get("tier") or {}).get("tier") not in (None, "other") for r in results)
     tier_w = 12
     tier_head = f"{'Tier'.ljust(tier_w)}  " if has_tier else ""
     needs_w = 12

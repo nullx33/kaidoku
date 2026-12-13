@@ -41,5 +41,7 @@ def load(path: str) -> tuple[str, list[str], dict[str, list[dict]]]:
             entry = {"ip": ip, "hosts": d.get("hosts", [])}
             if isinstance(d.get("version_confidence"), dict):      # MONOMI v1.36+
                 entry["version_confidence"] = d["version_confidence"]
+            if isinstance(d.get("host_mismatch"), dict):           # MONOMI v1.36.2+
+                entry["host_mismatch"] = d["host_mismatch"]
             found_on.setdefault(cve.upper(), []).append(entry)
     return data.get("target", "unknown target"), list(found_on), found_on

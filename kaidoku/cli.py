@@ -88,8 +88,11 @@ def lookup(cve_id: str, score: dict | None, catalog: dict, profile: dict | None,
     leads.assess(result, *exploit_indexes)        # v0.14.0: rce, exploit, version, tier
 
     if not show_card:
-        label = result["tier"].get("label")
-        good(f"{cve_id.ljust(16)}{ui.paint(verdict['label'], ui.GREY)}{'  ' + label if label else ''}")
+        # v0.14.1: distro-build CVEs get no line of their own (214 of them on
+        # one run scrolled the table away); the table says how many
+        if result["tier"]["tier"] != "distro_build" or getattr(args, "all", False):
+            label = result["tier"].get("label") if result["tier"]["tier"] != "other" else ""
+            good(f"{cve_id.ljust(16)}{ui.paint(verdict['label'], ui.GREY)}{'  ' + label if label else ''}")
         return result
 
     print()
@@ -335,6 +338,12 @@ def main() -> int:
         if n_leads:
             warn(f"{n_leads} RCE lead(s): RCE with exploit code (or a high EPSS) on a version that matches. "
                  "Worth testing by hand; not proof the server is vulnerable.")
+        doubtful = [r for r in results if (r.get("version_confidence") or {}).get("level") == "doubtful"]
+        if doubtful:          # v0.14.1: MONOMI v1.36.2's host_mismatch
+            servers = sorted({f["ip"] for r in doubtful for f in r.get("found_on") or [] if f.get("host_mismatch")})
+            warn(f"{len(doubtful)} CVE(s) rest on Shodan software that doesn't fit the server's name "
+                 f"({', '.join(servers)}): the record may be old, so they may not be this server's. "
+                 "monomi --fingerprint checks what answers now.")
         if args.exclusions_list:
             marked = sum(1 for r in results if r["excluded_by"])
             info(f"{marked} of {len(results)} CVE(s) fall under your exclusions "

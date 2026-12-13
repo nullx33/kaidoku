@@ -7,7 +7,9 @@ Three facts per CVE, each from public data or a MONOMI scan:
   exploit   is there exploit code? (sources/exploits.py: active, public, none, unknown)
   version   does the server's version really match? (MONOMI v1.36's
             version_confidence: confirmed, distro_build, unverifiable; or
-            not_checked when the CVE didn't come from a MONOMI scan)
+            not_checked when the CVE didn't come from a MONOMI scan; doubtful
+            (v0.14.1) when the confirmed server's software doesn't fit its
+            name, MONOMI v1.36.2's host_mismatch: a likely stale record)
 
 and one tier from them (doc "RCE leads: passive upgrade design", decided 2026-12-12):
 
@@ -33,7 +35,7 @@ RCE_WORDS = re.compile(r"\b(remote|arbitrary|execute)\b[^.]{0,60}\b(code|command
                        r"\bremote code execution\b|\bexecute arbitrary (code|commands)\b|\bRCE\b", re.I)
 EPSS_PROMOTE = 0.10
 TIER_ORDER = {"rce_lead": 0, "rce_watch": 1, "other": 2, "distro_build": 3}
-LABELS = {"rce_lead": "RCE LEAD", "rce_watch": "RCE watch", "other": "", "distro_build": "distro build"}
+LABELS = {"rce_lead": "RCE LEAD", "rce_watch": "RCE watch", "other": "other", "distro_build": "distro build"}
 
 
 def rce_flag(record: dict) -> dict:
@@ -50,17 +52,27 @@ def rce_flag(record: dict) -> dict:
     return {"rce": False, "why": "", "total_impact": total}
 
 
+def _doubted(level: dict, mismatch: dict | None) -> dict:
+    """v0.14.1: a confirmed server whose Shodan software doesn't fit its name
+    (MONOMI v1.36.2 host_mismatch: a web app on a Kafka broker) is doubtful:
+    the record is likely old, so its version may not be this server's."""
+    if level.get("level") == "confirmed" and isinstance(mismatch, dict) and mismatch.get("why"):
+        return {"level": "doubtful", "why": mismatch["why"], "distro": None}
+    return level
+
+
 def version_of(found_on: list | None) -> dict:
     """{"level", "why"} for a CVE, from the servers MONOMI saw it on. The best
     server decides: one confirmed server makes it confirmed; it's distro_build
     only when every server is. No MONOMI data: not_checked."""
-    levels = [((f or {}).get("version_confidence") or {}) for f in found_on or []]
+    levels = [_doubted((f or {}).get("version_confidence") or {}, (f or {}).get("host_mismatch"))
+              for f in found_on or []]
     known = [lv for lv in levels if lv.get("level")]
     if not found_on:
         return {"level": "not_checked", "why": "not from a MONOMI scan, so the server's version wasn't checked"}
     if not known:
         return {"level": "unverifiable", "why": "the MONOMI scan has no version_confidence (MONOMI before v1.36)"}
-    for want in ("confirmed", "unverifiable", "distro_build"):
+    for want in ("confirmed", "unverifiable", "doubtful", "distro_build"):
         hit = next((lv for lv in known if lv["level"] == want), None)
         if hit and (want != "distro_build" or all(lv["level"] == "distro_build" for lv in known)):
             return {"level": want, "why": hit.get("why") or "", "distro": hit.get("distro")}
@@ -78,7 +90,7 @@ def tier(rce: dict, exploit: dict, version: dict, epss: dict | None) -> dict:
                 "why": f"seen only on distro builds ({version.get('distro') or 'backported'}): the version is "
                        "usually backported, so it's likely already fixed"}
     if not rce.get("rce"):
-        return {"tier": "other", "label": "", "why": ""}
+        return {"tier": "other", "label": LABELS["other"], "why": ""}
     if e in ("active", "public") and ok_version:
         how = "exploited in the wild" if e == "active" else "exploit code is public"
         return {"tier": "rce_lead", "label": LABELS["rce_lead"],
@@ -87,7 +99,9 @@ def tier(rce: dict, exploit: dict, version: dict, epss: dict | None) -> dict:
         return {"tier": "rce_lead", "label": LABELS["rce_lead"],
                 "why": f"RCE lead (promoted on EPSS {prob:.0%}): no exploit code known yet, but EPSS is "
                        f"{EPSS_PROMOTE:.0%} or more, {version_words}. Worth testing by hand."}
-    if not ok_version:
+    if v == "doubtful":
+        reason = "the software may not be on this server (Shodan's record for it looks old)"
+    elif not ok_version:
         reason = "the server's version can't be confirmed"
     elif e == "unknown":
         reason = "exploit status unknown (a source couldn't be read)"
