@@ -1,16 +1,16 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/OSLO-33/kaidoku/main/assets/kaidoku-dark.png">
-    <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/OSLO-33/kaidoku/main/assets/kaidoku-light.png">
-    <img src="https://raw.githubusercontent.com/OSLO-33/kaidoku/main/assets/kaidoku-banner.png" alt="KAIDOKU by OSLO-33" width="420">
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/Nullx33/kaidoku/main/assets/kaidoku-dark.png">
+    <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/Nullx33/kaidoku/main/assets/kaidoku-light.png">
+    <img src="https://raw.githubusercontent.com/Nullx33/kaidoku/main/assets/kaidoku-banner.png" alt="KAIDOKU by Nullx33" width="420">
   </picture>
 </p>
 
-**KAIDOKU** by OSLO-33: **findings and CVEs, explained.**
+**KAIDOKU** by Nullx33: **findings and CVEs, explained.**
 
-*KAIDOKU (解読) is Japanese for "decipher".* Give it a CVE ID and it pulls the official data, tells you how urgent it really is, and (optionally) has Claude explain it in plain English: what it is, how an attack works, who's affected, and what to do. Give it [AKASHI](https://github.com/OSLO-33/akashi)'s proof history and it explains every finding AKASHI proved: what was found, the proof, the fix, and whether the fix worked.
+*KAIDOKU (解読) is Japanese for "decipher".* Give it a CVE ID and it pulls the official data, tells you how urgent it really is, and (optionally) has Claude explain it in plain English: what it is, how an attack works, who's affected, and what to do. Give it [AKASHI](https://github.com/Nullx33/akashi)'s proof history and it explains every finding AKASHI proved: what was found, the proof, the fix, and whether the fix worked.
 
-**The OSLO-33 suite:** [MONOMI](https://github.com/OSLO-33/monomi) finds · [AKASHI](https://github.com/OSLO-33/akashi) proves · **KAIDOKU explains**.
+**The Nullx33 suite:** [MONOMI](https://github.com/Nullx33/monomi) finds · [AKASHI](https://github.com/Nullx33/akashi) proves · **KAIDOKU explains**.
 
 Most CVE pages give you a wall of text and a CVSS number. KAIDOKU combines the three signals security teams actually use to prioritize:
 
@@ -37,7 +37,7 @@ Most CVE pages give you a wall of text and a CVSS number. KAIDOKU combines the t
 - **"Are we affected?" prompt for a coding agent (`--agent-prompt [FILE]`):** writes a prompt you paste into Claude Code, Codex or another agent running in your repository. It's told to stay read-only (no edits, installs, builds or network), to check lockfiles first for exact versions, to treat the CVE data as untrusted (it sits in a marked block that text inside it can't close), and to answer in one fixed JSON shape: `affected` yes / no / unknown, with file, line, package and version as evidence
 - **Batch triage:** feed it a list, a scanner export, or piped input, and get a ranked table, most urgent first (KEV, then EPSS, then CVSS)
 - **Reads CVEs from any text:** Nessus/OpenVAS/Trivy exports, CSVs, emails, advisories. If a CVE ID is in there, KAIDOKU finds it
-- **Reads [MONOMI](https://github.com/OSLO-33/monomi) scans (`--monomi FILE`):** feed it MONOMI's `--json` output and every CVE keeps the host and IP it was found on. The card gets a **Found on** line, batch tables get a **Found on** column, and AI briefings name the affected hosts and suggest verifying each one. CDN edge IPs are skipped, same as in MONOMI, and so are IPs MONOMI labels as someone else's server (`not_own`, from MONOMI v1.23.1: third-party hosting or a shared front door)
+- **Reads [MONOMI](https://github.com/Nullx33/monomi) scans (`--monomi FILE`):** feed it MONOMI's `--json` output and every CVE keeps the host and IP it was found on. The card gets a **Found on** line, batch tables get a **Found on** column, and AI briefings name the affected hosts and suggest verifying each one. CDN edge IPs are skipped, same as in MONOMI, and so are IPs MONOMI labels as someone else's server (`not_own`, from MONOMI v1.23.1: third-party hosting or a shared front door)
 - **Saved briefings** in `reports/` (always next to kaidoku.py, wherever you run it from), and **JSON export** (always a list, even for one CVE)
 - **Treats outside data as untrusted:** text from the NVD, CISA and Shodan is stripped of terminal escape codes before printing, and the AI is told to ignore any instructions hidden in it
 - **Explains AKASHI's proven findings (`--akashi FILE`):** reads AKASHI's proof history and gives every lead a card: its state (**CONFIRMED**, **UNCLEAR**, **FIXED**, **RULED OUT**), its history (confirmed → still open → fixed), the proof AKASHI recorded, the exact fix and who owns it, and for an unclear lead the next step that would settle it. Ranked most urgent first. Works without AI. With `--ai`, Claude writes a briefing that must cite AKASHI's evidence and is told the verdict is final: it explains AKASHI's verdict, it never changes it. Also explains AKASHI's app-logic findings (since AKASHI v0.3, e.g. broken access control between your own accounts), with the right re-check command for each kind of finding
@@ -48,7 +48,7 @@ Most CVE pages give you a wall of text and a CVSS number. KAIDOKU combines the t
 Requires Python 3.10+.
 
 ```bash
-git clone https://github.com/OSLO-33/kaidoku.git
+git clone https://github.com/Nullx33/kaidoku.git
 cd kaidoku
 python3 -m venv venv
 source venv/bin/activate        # Windows: venv\Scripts\activate
@@ -90,12 +90,14 @@ export CLAUDE_MODEL="model-id-here"   # optional; defaults to the newest Sonnet
 **Another model instead of Claude** (v0.12.0): any model that speaks the OpenAI chat API, local (Ollama, LM Studio, llama.cpp's server, vLLM) or hosted (Venice, OpenRouter, ...). The same three settings MONOMI reads (v1.34.0), so one set points both tools at the same model:
 
 ```bash
-export O33_AI_URL="http://localhost:11434/v1"   # the API's base URL (this one is Ollama's)
-export O33_AI_MODEL="llama3.1:70b"              # required: the model to ask
-export O33_AI_KEY="your-key-here"               # only if the service needs a key
+export NX33_AI_URL="http://localhost:11434/v1"   # the API's base URL (this one is Ollama's)
+export NX33_AI_MODEL="llama3.1:70b"              # required: the model to ask
+export NX33_AI_KEY="your-key-here"               # only if the service needs a key
 ```
 
-With `O33_AI_URL` set, `--ai` sends the same prompt and data there and no Claude key is needed; unset it to go back to Claude. The briefing names where it ran (`llama3.1:70b via localhost:11434`). Plain `http://` is allowed only to this machine (anything else must be `https://`), redirects are refused, and the key goes only in the request header, never in the URL, the terminal or a briefing. The urgency verdict is still decided by code; a smaller model may just write a weaker briefing.
+Before v0.13.0 these were named `O33_AI_URL` / `O33_AI_MODEL` / `O33_AI_KEY`. The old names aren't read, and if only they are set `--ai` stops (nothing is sent, not even to Claude) and gives the rename command: `sed -i 's/O33_AI_/NX33_AI_/g' ~/.bashrc`.
+
+With `NX33_AI_URL` set, `--ai` sends the same prompt and data there and no Claude key is needed; unset it to go back to Claude. The briefing names where it ran (`llama3.1:70b via localhost:11434`). Plain `http://` is allowed only to this machine (anything else must be `https://`), redirects are refused, and the key goes only in the request header, never in the URL, the terminal or a briefing. The urgency verdict is still decided by code; a smaller model may just write a weaker briefing.
 
 **NVD** (only if you look up a lot of CVEs): without a key the NVD allows about 5 lookups per 30 seconds. A [free NVD key](https://nvd.nist.gov/developers/request-an-api-key) raises that to 50. KAIDOKU paces its lookups to stay under either limit.
 
@@ -139,9 +141,9 @@ python kaidoku.py CVE-2024-3400 CVE-2023-4966 --agent-prompt
 # Plain output (also honors NO_COLOR)
 python kaidoku.py CVE-2021-44228 --no-color
 ```
-### From MONOMI (OSLO-33 pipeline)
+### From MONOMI (Nullx33 pipeline)
 
-Run a recon scan with [MONOMI](https://github.com/OSLO-33/monomi), then triage what it found, with each CVE tied to the server it's on:
+Run a recon scan with [MONOMI](https://github.com/Nullx33/monomi), then triage what it found, with each CVE tied to the server it's on:
 
 ```bash
 # in the monomi folder: recon + Shodan ports/CVEs, saved as JSON
@@ -156,7 +158,7 @@ MONOMI's CVEs come from Shodan InternetDB, which matches them from software vers
 
 ### From AKASHI (prove, fix, re-check, explained)
 
-[AKASHI](https://github.com/OSLO-33/akashi) proves MONOMI's leads and records every verdict in a proof history, one file per target. Point KAIDOKU at that file:
+[AKASHI](https://github.com/Nullx33/akashi) proves MONOMI's leads and records every verdict in a proof history, one file per target. Point KAIDOKU at that file:
 
 ```bash
 # in the akashi folder: prove the leads, apply the fixes, re-check
@@ -247,7 +249,7 @@ kaidoku/                    the repo
 │   ├── preconditions.py    # what an attack needs (DoS, MITM, auth...) + --exclusions
 │   ├── agent_prompt.py     # --agent-prompt: "are we affected?" for a coding agent
 │   ├── analysis.py         # AI briefings (CVEs and AKASHI findings); Claude by default
-│   ├── llm.py              # any OpenAI-compatible endpoint for --ai (O33_AI_URL)
+│   ├── llm.py              # any OpenAI-compatible endpoint for --ai (NX33_AI_URL)
 │   ├── monomi_import.py    # reads monomi --json (CVEs + where they were found)
 │   ├── akashi_import.py    # reads akashi's proof history (findings, states, timelines)
 │   ├── envprofile.py       # environment profile + stack matching
@@ -303,20 +305,21 @@ python3 -m pytest -v
 - [x] v0.11.2: the names v0.11.1 missed ("Read N lead(s) from AKASHI's proof history", "from MONOMI's scan", the card's source lines and two README headings). Display text only
 - [x] v0.11.3: the company is written OSLO-33 (was OSLO33), including curated notes' `(OSLO-33 note)` and the AI prompts; the User-Agent `oslo33-kaidoku/...` keeps its name. Display text only
 - [x] v0.12.0: `--ai` on any OpenAI-compatible endpoint, the same as MONOMI v1.34.0: set `O33_AI_URL` and `O33_AI_MODEL` (and `O33_AI_KEY` if the service needs one) to use a local or another hosted model instead of Claude, for CVE and AKASHI finding briefings alike. Plain http only to this machine, redirects refused, the key never shown. Claude stays the default and its briefings don't change
+- [x] v0.13.0: the suite is now Nullx33 (code name 0x33 unchanged). The repo moved to github.com/Nullx33/kaidoku (old links redirect). The `--ai` settings are now `NX33_AI_URL` / `NX33_AI_MODEL` / `NX33_AI_KEY`, the same as MONOMI v1.35.0; if only the old `O33_AI_` names are set, `--ai` stops with the rename command (`sed -i 's/O33_AI_/NX33_AI_/g' ~/.bashrc`) instead of quietly using Claude. The User-Agent is `nullx33-kaidoku/...`, curated notes read `(Nullx33 note)`, and the banner tag `by Nullx33`
 - [ ] Read the coding agent's answer back (`--agent-answer`), then re-check after the fix
 - [ ] Version-aware stack matching (reading lockfiles for exact versions)
 - [ ] Web UI with PDF report export
 
 ## Licensing
 
-Copyright (c) 2026 OSLO-33.
+Copyright (c) 2026 Nullx33.
 
 From v0.10.4 on, KAIDOKU is licensed under the **GNU Affero General Public License v3.0 only** (AGPL-3.0-only); see [LICENSE](LICENSE). Versions before v0.10.4 were released under the MIT License and stay under it.
 
 In short: you can use, study, change and share it. If you share a changed version, or run one as a network service other people use, you must make its source available to them under the same license. This is a summary; the LICENSE text is what counts.
 
-Outside contributions need a contributor license agreement (CLA), so OSLO-33 can keep licensing the project as a whole. Open an issue and ask before sending a pull request.
+Outside contributions need a contributor license agreement (CLA), so Nullx33 can keep licensing the project as a whole. Open an issue and ask before sending a pull request.
 
 ---
 
-Built by **OSLO-33**. See also [MONOMI](https://github.com/OSLO-33/monomi), passive domain recon with AI analysis.
+Built by **Nullx33**. See also [MONOMI](https://github.com/Nullx33/monomi), passive domain recon with AI analysis.

@@ -7,18 +7,18 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "kaidoku"
-description = "OSLO-33 / KAIDOKU - findings and CVEs, explained"
+description = "Nullx33 / KAIDOKU - findings and CVEs, explained"
 readme = "README.md"
 license = "AGPL-3.0-only"
 license-files = ["LICENSE"]
-authors = [{ name = "OSLO-33" }]
+authors = [{ name = "Nullx33" }]
 requires-python = ">=3.10"
 # Both come from the files that already hold them, so there's still one place to change each:
 # the version from VERSION in kaidoku/sources/__init__.py, the dependencies from requirements.txt
 dynamic = ["version", "dependencies"]
 
 [project.urls]
-Homepage = "https://github.com/OSLO-33/kaidoku"
+Homepage = "https://github.com/Nullx33/kaidoku"
 
 # The command pip puts on your PATH: `kaidoku CVE-2021-44228`
 [project.scripts]

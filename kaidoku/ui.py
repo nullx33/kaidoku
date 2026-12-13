@@ -62,14 +62,14 @@ LOGO_WIDTH = max(len(row) for row in LOGO)
 
 
 def banner() -> str:
-    """The big white "kaidoku" with "by OSLO-33 · version" under its right edge
-    (white like MONOMI and AKASHI: the OSLO-33 brand is black and white).
+    """The big white "kaidoku" with "by Nullx33 · version" under its right edge
+    (white like MONOMI and AKASHI: the Nullx33 brand is black and white).
 
     Terminals narrower than the logo get a one-line version instead,
     so the big one never wraps into a mess.
     """
-    tag_text = f"by OSLO-33 · v{VERSION}"
-    tag = paint("by ", GREY) + paint("OSLO-33", BOLD, WHITE) + paint(f" · v{VERSION}", GREY)
+    tag_text = f"by Nullx33 · v{VERSION}"
+    tag = paint("by ", GREY) + paint("Nullx33", BOLD, WHITE) + paint(f" · v{VERSION}", GREY)
 
     cols = shutil.get_terminal_size((110, 24)).columns
     if cols <= LOGO_WIDTH:
@@ -138,7 +138,7 @@ def render_report(markdown: str) -> None:
     """Pretty-print the AI's Markdown report in the terminal.
 
     Uses the 'rich' library when it's installed (white headings and grey
-    structure, matching the black-and-white OSLO-33 brand; real tables, bold text;
+    structure, matching the black-and-white Nullx33 brand; real tables, bold text;
     Critical/High/Medium/Low keep their colored badges, since there color means
     something). Falls back to the raw Markdown when rich is missing or color is off.
     """
@@ -299,7 +299,7 @@ def cve_card(nvd: dict, epss: dict | None, verdict: dict, stack: dict | None = N
     # v0.10: what an attack needs before it can work, and the program's exclusions
     for i, p in enumerate(pre or []):
         if p["source"] == "curated":   # the specific reason says it better than the general label
-            text = f"{safe(p['reason'])} " + paint("(OSLO-33 note)", GREY)
+            text = f"{safe(p['reason'])} " + paint("(Nullx33 note)", GREY)
         else:
             text = f"{p['label']} " + paint(f"({safe(p['reason'])})", GREY)
         _row_wrapped("Needs" if i == 0 else "", f"{paint(p['short'].ljust(6), BOLD, YELLOW)}{text}")

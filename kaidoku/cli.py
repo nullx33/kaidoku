@@ -1,5 +1,5 @@
 """
-OSLO-33 / KAIDOKU - findings and CVEs, explained. The command line.
+Nullx33 / KAIDOKU - findings and CVEs, explained. The command line.
 
 Run it as `kaidoku ...` (after pip install) or `python kaidoku.py ...` from a
 clone; both call main() below.
@@ -197,7 +197,7 @@ def run_akashi(args, profile: dict | None) -> int:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="OSLO-33 / KAIDOKU - findings and CVEs, explained")
+    parser = argparse.ArgumentParser(description="Nullx33 / KAIDOKU - findings and CVEs, explained")
     parser.add_argument("cves", nargs="*", metavar="CVE",
                         help="one or more CVE IDs, e.g. CVE-2021-44228 (use - to read from stdin)")
     parser.add_argument("-f", "--file", metavar="FILE",
@@ -207,7 +207,7 @@ def main() -> int:
     parser.add_argument("--akashi", metavar="FILE",
                         help="explain the leads in an AKASHI proof history (akashi/history/<target>.jsonl)")
     parser.add_argument("--cards", action="store_true", help="show the full card for every CVE in a batch")
-    parser.add_argument("--ai", action="store_true", help="have AI write a plain-English briefing: Claude (needs ANTHROPIC_API_KEY), or any OpenAI-compatible model with O33_AI_URL and O33_AI_MODEL")
+    parser.add_argument("--ai", action="store_true", help="have AI write a plain-English briefing: Claude (needs ANTHROPIC_API_KEY), or any OpenAI-compatible model with NX33_AI_URL and NX33_AI_MODEL")
     parser.add_argument("--context", metavar="TEXT", help="describe your environment so the AI tailors the impact (use with --ai)")
     parser.add_argument("--profile", metavar="FILE",
                         help="your environment profile (default: ~/.kaidoku/profile.json, if it exists)")

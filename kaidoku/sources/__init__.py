@@ -1,2 +1,2 @@
-VERSION = "0.12.0"
-USER_AGENT = f"oslo33-kaidoku/{VERSION} (vulnerability research)"
+VERSION = "0.13.0"
+USER_AGENT = f"nullx33-kaidoku/{VERSION} (vulnerability research)"

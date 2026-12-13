@@ -12,8 +12,8 @@ from pathlib import Path
 from kaidoku import akashi_import, analysis, llm
 
 KEY = "sk-test-SECRET-1234567890"
-LOCAL = {"O33_AI_URL": "http://localhost:11434/v1", "O33_AI_MODEL": "llama3.1:70b"}
-HOSTED = {"O33_AI_URL": "https://api.example.test/v1/", "O33_AI_MODEL": "big-model", "O33_AI_KEY": KEY}
+LOCAL = {"NX33_AI_URL": "http://localhost:11434/v1", "NX33_AI_MODEL": "llama3.1:70b"}
+HOSTED = {"NX33_AI_URL": "https://api.example.test/v1/", "NX33_AI_MODEL": "big-model", "NX33_AI_KEY": KEY}
 
 
 class Reply:
@@ -47,7 +47,7 @@ def post(monkeypatch):
 
 
 def use(monkeypatch, env):
-    for name in (llm.URL_VAR, llm.MODEL_VAR, llm.KEY_VAR):
+    for name in (llm.URL_VAR, llm.MODEL_VAR, llm.KEY_VAR, *llm.OLD_VARS):
         monkeypatch.delenv(name, raising=False)
     for name, value in env.items():
         monkeypatch.setenv(name, value)
@@ -57,7 +57,7 @@ def use(monkeypatch, env):
 
 def test_not_configured_without_the_url():
     assert not llm.configured({})
-    assert not llm.configured({"O33_AI_URL": "  "})
+    assert not llm.configured({"NX33_AI_URL": "  "})
     assert llm.configured(LOCAL)
 
 
@@ -65,7 +65,7 @@ def test_ai_name_says_who_will_be_asked():
     assert llm.ai_name({}) == "Claude"
     assert llm.ai_name(LOCAL) == "llama3.1:70b via localhost:11434"
     assert llm.ai_name(HOSTED) == "big-model via api.example.test"
-    assert llm.ai_name({"O33_AI_URL": "http://localhost:11434/v1"}) == "O33_AI_URL"   # no model: the reason comes next
+    assert llm.ai_name({"NX33_AI_URL": "http://localhost:11434/v1"}) == "NX33_AI_URL"   # no model: the reason comes next
 
 
 # ---------- the URL rules ----------
@@ -94,8 +94,8 @@ def test_refused_urls(url, words):
 
 
 def test_a_model_must_be_named():
-    with pytest.raises(llm.AIError, match="O33_AI_MODEL isn't"):
-        llm.settings({"O33_AI_URL": "http://localhost:11434/v1"})
+    with pytest.raises(llm.AIError, match="NX33_AI_MODEL isn't"):
+        llm.settings({"NX33_AI_URL": "http://localhost:11434/v1"})
 
 
 # ---------- the request ----------
@@ -110,7 +110,7 @@ def test_the_request_is_openai_chat_format_with_low_temperature(post):
                             "max_tokens": 8000, "temperature": llm.TEMPERATURE}
     assert post["allow_redirects"] is False and post["timeout"] == llm.TIMEOUT
     assert "Authorization" not in post["headers"]          # no key set, none sent
-    assert post["headers"]["User-Agent"].startswith("oslo33-kaidoku/")
+    assert post["headers"]["User-Agent"].startswith("nullx33-kaidoku/")
 
 
 def test_the_key_goes_only_in_the_header(post):
@@ -126,7 +126,7 @@ def test_a_cut_off_reply_is_flagged(post):
 
 
 @pytest.mark.parametrize("answer, words", [
-    (Reply(401, text="bad key"), "check O33_AI_KEY"),
+    (Reply(401, text="bad key"), "check NX33_AI_KEY"),
     (Reply(302, text=""), "redirect"),
     (Reply(500, text="model not loaded"), "HTTP 500: model not loaded"),
     (Reply(200, text="<html>"), "OpenAI chat format"),
@@ -149,7 +149,7 @@ def test_the_key_never_shows_in_an_error(post):
 
 def test_nothing_is_sent_when_the_url_is_refused(post):
     with pytest.raises(llm.AIError):
-        llm.complete("S", "D", 100, environ={"O33_AI_URL": "http://10.0.0.5/v1", "O33_AI_MODEL": "m"})
+        llm.complete("S", "D", 100, environ={"NX33_AI_URL": "http://10.0.0.5/v1", "NX33_AI_MODEL": "m"})
     assert "url" not in post
 
 
@@ -199,5 +199,31 @@ def test_a_cut_off_briefing_gets_the_same_note_as_claudes(monkeypatch, post):
 def test_without_the_url_it_is_claude_as_before(monkeypatch):
     use(monkeypatch, {})
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
-    with pytest.raises(RuntimeError, match="ANTHROPIC_API_KEY is not set.*O33_AI_URL"):
+    with pytest.raises(RuntimeError, match="ANTHROPIC_API_KEY is not set.*NX33_AI_URL"):
         analysis.ask("S", "D", 100)
+
+
+# ---------- v0.13.0: the O33_AI_ names became NX33_AI_ ----------
+
+OLD_LOCAL = {"O33_AI_URL": "http://localhost:11434/v1", "O33_AI_MODEL": "llama3.1:70b", "O33_AI_KEY": KEY}
+
+
+def test_old_names_alone_stop_ai_and_nothing_goes_to_claude(monkeypatch, post):
+    use(monkeypatch, OLD_LOCAL)
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-ant-would-be-used")
+    monkeypatch.setattr(analysis, "ask_claude", lambda *a: pytest.fail("fell back to Claude"))
+    with pytest.raises(RuntimeError, match=r"O33_AI_URL, O33_AI_MODEL, O33_AI_KEY are set.*Nothing was sent") as e:
+        analysis.ask("S", "D", 100)
+    assert "url" not in post and KEY not in str(e.value) and llm.RENAME_FIX in str(e.value)
+
+
+def test_new_names_win_and_old_ones_are_then_ignored(monkeypatch, post):
+    use(monkeypatch, {**OLD_LOCAL, **LOCAL})
+    assert llm.old_vars_note() is None
+    analysis.ask("S", "D", 100)
+    assert post["url"] == "http://localhost:11434/v1/chat/completions"
+
+
+def test_ai_name_doesnt_say_claude_when_old_names_are_set():
+    assert llm.ai_name(OLD_LOCAL) == "NX33_AI_URL"
+    assert llm.old_vars_note({"O33_AI_URL": "x"}).startswith("O33_AI_URL is set, but KAIDOKU reads NX33_AI_URL")

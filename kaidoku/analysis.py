@@ -1,7 +1,7 @@
 """
 AI layer: the AI turns raw CVE data (and AKASHI findings) into a plain-English briefing.
 
-Claude by default (ANTHROPIC_API_KEY). With O33_AI_URL set, any
+Claude by default (ANTHROPIC_API_KEY). With NX33_AI_URL set, any
 OpenAI-compatible endpoint instead (v0.12.0, see llm.py). Either way the
 prompt and the data are the same, and code has already decided the verdict.
 """
@@ -11,7 +11,7 @@ import os
 
 from kaidoku.sources.nvd import explain_vector
 
-SYSTEM_PROMPT = """You are a vulnerability analyst at OSLO-33, writing a short \
+SYSTEM_PROMPT = """You are a vulnerability analyst at Nullx33, writing a short \
 briefing about one CVE for a defender: an IT admin, security engineer, or \
 business owner who needs to decide what to do. Be clear, practical, and \
 defensive in focus. Explain jargon the first time you use it.
@@ -41,7 +41,7 @@ When both are present, give both in section 4 with their versions, e.g. \
 "8.1 (CVSS 3.1) / 9.2 (CVSS 4.0)", since advisories often quote the 4.0 one, \
 and use whichever vector explains the attack best in section 2.
 
-You may also get "found_on": the IPs and hostnames where OSLO-33's recon tool \
+You may also get "found_on": the IPs and hostnames where Nullx33's recon tool \
 MONOMI saw this CVE, via Shodan InternetDB. Shodan matches CVEs from \
 software version banners, so treat it as "this server's banner matches a \
 vulnerable version", not confirmed exploitability. When present, name these \
@@ -50,7 +50,7 @@ installed version on each one.
 
 You may also get "preconditions": what an attack on this CVE needs before \
 it can work (e.g. dos_only, needs_mitm, needs_auth), each with a reason and \
-where it came from ("cvss" = the vector, "curated" = OSLO-33's notes on that \
+where it came from ("cvss" = the vector, "curated" = Nullx33's notes on that \
 CVE). Mention them in section 2. If "program_excludes" is present, the reader \
 is a bug bounty hunter whose program excludes those classes: add one line at \
 the end of section 4 saying the CVE is likely not reportable under those \
@@ -122,10 +122,13 @@ CUT_OFF_NOTE = "\n\n> **Note:** this briefing hit the length limit and was cut o
 def ask(system: str, user: str, max_tokens: int) -> tuple[str, str]:
     """One question to the AI. Returns (text, model_used).
 
-    O33_AI_URL set: that OpenAI-compatible endpoint (llm.py). Otherwise
+    NX33_AI_URL set: that OpenAI-compatible endpoint (llm.py). Otherwise
     Claude, exactly as before v0.12.0.
     """
     from kaidoku import llm
+    note = llm.old_vars_note()
+    if note:   # never fall back to Claude when a local model was meant
+        raise RuntimeError(f"{note}: {llm.RENAME_FIX}. Nothing was sent.")
     if llm.configured():
         text, model, cut_off = llm.complete(system, user, max_tokens)
     else:
@@ -136,7 +139,7 @@ def ask(system: str, user: str, max_tokens: int) -> tuple[str, str]:
 def ask_claude(system: str, user: str, max_tokens: int) -> tuple[str, str, bool]:
     if not os.environ.get("ANTHROPIC_API_KEY"):
         raise RuntimeError("ANTHROPIC_API_KEY is not set (see README for the API key step), "
-                           "or set O33_AI_URL and O33_AI_MODEL to use another model.")
+                           "or set NX33_AI_URL and NX33_AI_MODEL to use another model.")
 
     import anthropic  # imported here so lookups without --ai don't need it
 
@@ -184,12 +187,12 @@ def explain(nvd: dict, epss: dict | None, verdict: dict, context: str | None = N
 # Akashi findings (v0.7): a briefing for one proven lead, not a CVE
 # ---------------------------------------------------------------------------
 
-FINDING_PROMPT = """You are a security analyst at OSLO-33, writing a short \
+FINDING_PROMPT = """You are a security analyst at Nullx33, writing a short \
 briefing about one finding for a defender: an IT admin, a small team without \
 security staff, or a bug bounty hunter deciding what to report. Be clear, \
 practical and defensive in focus. Explain jargon the first time you use it.
 
-The finding comes from OSLO-33's tools: MONOMI found a lead during passive \
+The finding comes from Nullx33's tools: MONOMI found a lead during passive \
 recon, then AKASHI (the lead verifier) checked it and recorded a verdict. You \
 get: the kind of finding, AKASHI's verdict and its one-line headline, the \
 evidence lines AKASHI recorded (numbered E1, E2...), the fix steps AKASHI \

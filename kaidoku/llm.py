@@ -1,20 +1,25 @@
 """
 Any OpenAI-compatible endpoint for --ai (v0.12.0; MONOMI has the same since v1.34.0).
 
-Claude stays the default. When O33_AI_URL is set, --ai sends the same prompt
+Claude stays the default. When NX33_AI_URL is set, --ai sends the same prompt
 to that endpoint's /chat/completions instead: a local model (Ollama, LM Studio,
 llama.cpp, vLLM) or a hosted one (Venice, OpenRouter, ...). Three settings,
-shared by the OSLO-33 suite so MONOMI reads the same ones:
+shared by the Nullx33 suite so MONOMI reads the same ones:
 
-    O33_AI_URL     base URL, e.g. http://localhost:11434/v1 (Ollama)
-    O33_AI_MODEL   the model to ask, e.g. llama3.1:70b (required: there's no
+    NX33_AI_URL     base URL, e.g. http://localhost:11434/v1 (Ollama)
+    NX33_AI_MODEL   the model to ask, e.g. llama3.1:70b (required: there's no
                    reliable "newest model" on an unknown endpoint)
-    O33_AI_KEY     the API key, only if the service needs one
+    NX33_AI_KEY     the API key, only if the service needs one
+
+Until v0.13.0 these were O33_AI_URL / O33_AI_MODEL / O33_AI_KEY. The old names
+aren't read any more, and they're never quietly ignored either: if one is set
+and NX33_AI_URL isn't, --ai stops with the rename command (old_vars_note()),
+so a briefing meant for a local model never goes to Claude instead.
 
 Rules, because a scan's hostnames and CVEs go to this endpoint:
 - Plain http:// only to this machine (localhost, *.localhost, 127.0.0.0/8,
   ::1). Anywhere else needs https://, or nothing is sent.
-- No user:password@ in the URL (the key goes in O33_AI_KEY), no query string.
+- No user:password@ in the URL (the key goes in NX33_AI_KEY), no query string.
 - Redirects are refused, so the request and its key can't be sent on
   somewhere else.
 - The key is never printed, logged or put in a report. The report names the
@@ -33,7 +38,9 @@ import requests
 
 from kaidoku.sources import USER_AGENT
 
-URL_VAR, MODEL_VAR, KEY_VAR = "O33_AI_URL", "O33_AI_MODEL", "O33_AI_KEY"
+URL_VAR, MODEL_VAR, KEY_VAR = "NX33_AI_URL", "NX33_AI_MODEL", "NX33_AI_KEY"
+OLD_VARS = ("O33_AI_URL", "O33_AI_MODEL", "O33_AI_KEY")   # before v0.13.0
+RENAME_FIX = "sed -i 's/O33_AI_/NX33_AI_/g' ~/.bashrc, then open a new terminal"
 TIMEOUT = 300       # seconds: a big local model on a big scan can be slow
 TEMPERATURE = 0.2   # the model narrates what code decided; keep it steady
 
@@ -43,9 +50,21 @@ class AIError(RuntimeError):
 
 
 def configured(environ=None) -> bool:
-    """True when O33_AI_URL is set, so --ai uses it instead of Claude."""
+    """True when NX33_AI_URL is set, so --ai uses it instead of Claude."""
     env = os.environ if environ is None else environ
     return bool(env.get(URL_VAR, "").strip())
+
+
+def old_vars_note(environ=None) -> str | None:
+    """Why --ai won't run when only the pre-v0.13.0 names are set, or None.
+    Names only, never values."""
+    env = os.environ if environ is None else environ
+    old = [v for v in OLD_VARS if env.get(v, "").strip()]
+    if not old or configured(env):
+        return None
+    verb = "is" if len(old) == 1 else "are"
+    return (f"{', '.join(old)} {verb} set, but KAIDOKU reads {URL_VAR} / {MODEL_VAR} / {KEY_VAR} "
+            "now (the suite was renamed to Nullx33), so --ai won't run until you rename them")
 
 
 def is_this_machine(host: str) -> bool:
@@ -87,14 +106,16 @@ def settings(environ=None) -> tuple[str, str, str | None]:
     model = env.get(MODEL_VAR, "").strip()
     if not model:
         raise AIError(f"{URL_VAR} is set but {MODEL_VAR} isn't: name the model to ask, "
-                      "e.g. export O33_AI_MODEL=llama3.1:70b")
+                      "e.g. export NX33_AI_MODEL=llama3.1:70b")
     key = env.get(KEY_VAR, "").strip() or None
     return base, model, key
 
 
 def ai_name(environ=None) -> str:
     """Who --ai will ask, for the terminal line before it asks: "Claude", or
-    the model and host from O33_AI_URL / O33_AI_MODEL (never the key)."""
+    the model and host from NX33_AI_URL / NX33_AI_MODEL (never the key)."""
+    if old_vars_note(environ):
+        return URL_VAR   # ask() then stops with the rename command
     if not configured(environ):
         return "Claude"
     try:
