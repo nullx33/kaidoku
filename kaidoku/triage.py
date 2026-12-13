@@ -43,14 +43,18 @@ STACK_ORDER = {"match": 0, "unknown": 1}  # anything else ("no", or no profile) 
 def rank_key(result: dict) -> tuple:
     """Sort key for a batch: most urgent first.
 
-    Verdict level first, then whether it's in your stack (yes, unknown, no),
+    The RCE lead tier first (v0.14.0: RCE lead, RCE watch, other, distro
+    build; a result without one counts as "other"),
+    then the verdict level, then whether it's in your stack (yes, unknown, no),
     then KEV with ransomware use, then KEV, then higher EPSS, then higher CVSS. Python sorts tuples item by item, and
     smaller sorts first, so "bigger is worse" values are negated.
     """
     nvd = result["cve"]
     kev = nvd.get("kev") or {}
     stack = result.get("stack") or {}
+    from kaidoku.leads import TIER_ORDER
     return (
+        TIER_ORDER.get((result.get("tier") or {}).get("tier"), TIER_ORDER["other"]),
         LEVEL_ORDER.get(result["verdict"]["level"], 9),
         STACK_ORDER.get(stack.get("status"), 2),
         0 if kev.get("ransomware") else 1 if kev else 2,

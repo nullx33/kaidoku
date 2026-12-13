@@ -21,9 +21,9 @@ import sys
 import time
 from datetime import datetime
 
-from kaidoku import (agent_prompt, akashi_import, analysis, envprofile, home, llm, monomi_import, preconditions,
+from kaidoku import (agent_prompt, akashi_import, analysis, envprofile, home, leads, llm, monomi_import, preconditions,
                      triage, ui)
-from kaidoku.sources import epss, kev, nvd
+from kaidoku.sources import epss, exploits, kev, nvd
 from kaidoku.ui import fail, good, info, warn
 
 # Finds CVE IDs anywhere in text: "CVE-2021-44228", "cve_2021_44228", inside CSV cells, URLs, etc.
@@ -64,7 +64,7 @@ def gather_ids(args) -> list[str]:
 
 
 def lookup(cve_id: str, score: dict | None, catalog: dict, profile: dict | None, args, show_card: bool,
-           found_on: list | None = None) -> dict | None:
+           found_on: list | None = None, exploit_indexes: tuple = ({}, {})) -> dict | None:
     if show_card:
         info(f"Looking up {ui.paint(cve_id, ui.BOLD, ui.WHITE)} in the NVD...")
     try:
@@ -85,9 +85,11 @@ def lookup(cve_id: str, score: dict | None, catalog: dict, profile: dict | None,
     excluded = preconditions.excluded_by(pre, getattr(args, "exclusions_list", None))
     result = {"cve": record, "epss": score, "verdict": verdict, "stack": stack, "found_on": found_on or [],
               "preconditions": pre, "excluded_by": excluded}
+    leads.assess(result, *exploit_indexes)        # v0.14.0: rce, exploit, version, tier
 
     if not show_card:
-        good(f"{cve_id.ljust(16)}{ui.paint(verdict['label'], ui.GREY)}")
+        label = result["tier"].get("label")
+        good(f"{cve_id.ljust(16)}{ui.paint(verdict['label'], ui.GREY)}{'  ' + label if label else ''}")
         return result
 
     print()
@@ -95,6 +97,7 @@ def lookup(cve_id: str, score: dict | None, catalog: dict, profile: dict | None,
         warn(f"{cve_id} is REJECTED in the NVD (withdrawn or a duplicate). Details below are for reference only.")
         print()
     ui.cve_card(record, score, verdict, stack, found_on, pre, excluded)
+    ui.lead_rows(result)
 
     if args.ai:
         print()
@@ -207,6 +210,8 @@ def main() -> int:
     parser.add_argument("--akashi", metavar="FILE",
                         help="explain the leads in an AKASHI proof history (akashi/history/<target>.jsonl)")
     parser.add_argument("--cards", action="store_true", help="show the full card for every CVE in a batch")
+    parser.add_argument("--all", action="store_true",
+                        help="list CVEs seen only on distro builds in the summary too (they're one line by default)")
     parser.add_argument("--ai", action="store_true", help="have AI write a plain-English briefing: Claude (needs ANTHROPIC_API_KEY), or any OpenAI-compatible model with NX33_AI_URL and NX33_AI_MODEL")
     parser.add_argument("--context", metavar="TEXT", help="describe your environment so the AI tailors the impact (use with --ai)")
     parser.add_argument("--profile", metavar="FILE",
@@ -300,6 +305,14 @@ def main() -> int:
         elif kev_status == "stale":
             warn("Couldn't refresh CISA's KEV catalog, so using the last saved copy.")
 
+    # v0.14.0: exploit indexes (Metasploit, nuclei, Exploit-DB), cached for 7 days
+    indexes, index_status = exploits.load_all()
+    if "download" in index_status.values():
+        got = [exploits.INDEXES[n]["label"] for n, s in index_status.items() if s == "download"]
+        info(f"Downloaded exploit indexes ({', '.join(got)}), cached for 7 days.")
+    for line in leads.index_lines(index_status):
+        warn(line)
+
     results, missing = [], []
     for i, cve_id in enumerate(ids):
         if i:
@@ -307,7 +320,8 @@ def main() -> int:
                 print("\n" + ui.paint("═" * 60, ui.GREY) + "\n")
             time.sleep(NVD_DELAY_KEY if os.environ.get("NVD_API_KEY") else NVD_DELAY)  # stay under the NVD rate limit
                 
-        r = lookup(cve_id, scores.get(cve_id), catalog, profile, args, show_card=show_cards, found_on=found_on.get(cve_id))
+        r = lookup(cve_id, scores.get(cve_id), catalog, profile, args, show_card=show_cards, found_on=found_on.get(cve_id),
+                   exploit_indexes=(indexes, index_status))
         if r:
             results.append(r)
         else:
@@ -316,7 +330,11 @@ def main() -> int:
     if batch and results:
         results.sort(key=triage.rank_key)
         print()
-        ui.summary_table(results, missing)
+        ui.summary_table(results, missing, show_all=args.all)
+        n_leads = sum(1 for r in results if r["tier"]["tier"] == "rce_lead")
+        if n_leads:
+            warn(f"{n_leads} RCE lead(s): RCE with exploit code (or a high EPSS) on a version that matches. "
+                 "Worth testing by hand; not proof the server is vulnerable.")
         if args.exclusions_list:
             marked = sum(1 for r in results if r["excluded_by"])
             info(f"{marked} of {len(results)} CVE(s) fall under your exclusions "

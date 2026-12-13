@@ -17,8 +17,8 @@ renaming or removing one needs API_VERSION bumped and the pipeline updated.
 import os
 import time
 
-from kaidoku import akashi_import, analysis, envprofile, preconditions, triage
-from kaidoku.sources import VERSION, epss, kev, nvd
+from kaidoku import akashi_import, analysis, envprofile, leads, preconditions, triage
+from kaidoku.sources import VERSION, epss, exploits, kev, nvd
 
 API_VERSION = 1
 
@@ -58,6 +58,9 @@ def lookup_cves(ids: list[str], ai: bool = False, context: str | None = None,
     also has "preconditions" (what an attack needs, see preconditions.py)
     and "excluded_by" (the classes of `exclusions` it falls under; [] when
     none or no exclusions were given). Neither changes the verdict.
+    Since v0.14.0 each result also has "rce", "exploit", "version_confidence"
+    and "tier" (leads.py), and results rank by tier first: RCE leads on top,
+    CVEs seen only on distro builds last.
     """
     ids = list(dict.fromkeys(i.strip().upper() for i in ids if i and i.strip()))
     found_on = found_on or {}
@@ -75,6 +78,8 @@ def lookup_cves(ids: list[str], ai: bool = False, context: str | None = None,
         warnings.append(f"CISA KEV unavailable, using the NVD's copy: {e}")
         catalog = {}
 
+    indexes, index_status = exploits.load_all()           # v0.14.0
+    warnings += leads.index_lines(index_status)
     results, missing = [], []
     for n, cve_id in enumerate(ids):
         if n:
@@ -96,6 +101,7 @@ def lookup_cves(ids: list[str], ai: bool = False, context: str | None = None,
         result = {"cve": record, "epss": score, "verdict": verdict, "stack": stack,
                   "found_on": found_on.get(cve_id) or [], "preconditions": pre,
                   "excluded_by": preconditions.excluded_by(pre, exclusions)}
+        leads.assess(result, indexes, index_status)        # v0.14.0: rce, exploit, version_confidence, tier
         if ai:
             try:
                 result["briefing"], result["model"] = analysis.explain(

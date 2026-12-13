@@ -370,8 +370,11 @@ def cve_card(nvd: dict, epss: dict | None, verdict: dict, stack: dict | None = N
 _BADGE_W = len("HIGH PRIORITY")  # widest verdict label, so badges line up
 
 
-def summary_table(results: list[dict], missing: list[str]) -> None:
-    """One row per CVE, already sorted most-urgent first."""
+def summary_table(results: list[dict], missing: list[str], show_all: bool = False) -> None:
+    """One row per CVE, already sorted most-urgent first. CVEs seen only on
+    distro builds (v0.14.0) are one line under the table unless show_all."""
+    hidden = [] if show_all else [r for r in results if (r.get("tier") or {}).get("tier") == "distro_build"]
+    results = [r for r in results if r not in hidden]
     print("  " + paint(f"Triage summary · {len(results)} CVE{'s' if len(results) != 1 else ''}, most urgent first", BOLD, WHITE))
     print("  " + paint("─" * 60, GREY))
 
@@ -379,12 +382,15 @@ def summary_table(results: list[dict], missing: list[str]) -> None:
     has_stack = any(r.get("stack") for r in results)  # only show the column when a profile is in use
     has_found = any(r.get("found_on") for r in results)  # only when CVEs came from monomi
     has_needs = any(r.get("preconditions") for r in results)  # v0.10: only when a CVE needs something
+    has_tier = any((r.get("tier") or {}).get("label") for r in results)   # v0.14.0: only when a CVE has one
+    tier_w = 12
+    tier_head = f"{'Tier'.ljust(tier_w)}  " if has_tier else ""
     needs_w = 12
     found_w = 30
     found_head = f"{'Found on'.ljust(found_w)}  " if has_found else ""
     needs_head = f"{'Needs'.ljust(needs_w)}  " if has_needs else ""
     stack_head = f"{'Stack':<5}  " if has_stack else ""
-    head = f"  {'#':>3}  {'CVE'.ljust(16)} {'Verdict'.ljust(badge_w)}  {'CVSS':>4}  {'EPSS':>6}  {'KEV':<3}  {'Ransom':<6}  {stack_head}{needs_head}{found_head}Product"
+    head = f"  {'#':>3}  {'CVE'.ljust(16)} {tier_head}{'Verdict'.ljust(badge_w)}  {'CVSS':>4}  {'EPSS':>6}  {'KEV':<3}  {'Ransom':<6}  {stack_head}{needs_head}{found_head}Product"
     print(paint(head, GREY))
 
     prod_room = max(16, _cols() - len(head) + len("Product"))
@@ -392,6 +398,12 @@ def summary_table(results: list[dict], missing: list[str]) -> None:
         nvd, epss, v = r["cve"], r.get("epss"), r["verdict"]
 
         badge = _badge(v["label"].center(_BADGE_W), v["level"])
+        tier_txt = ""
+        if has_tier:
+            t = r.get("tier") or {}
+            cell = (t.get("label") or "-").ljust(tier_w)
+            tier_txt = (paint(cell, BOLD, RED) if t.get("tier") == "rce_lead" else
+                        paint(cell, YELLOW) if t.get("tier") == "rce_watch" else paint(cell, GREY)) + "  "
 
         cvss = nvd.get("cvss") or {}
         if cvss.get("score") is not None:
@@ -441,11 +453,36 @@ def summary_table(results: list[dict], missing: list[str]) -> None:
         if len(affected) > 1:
             product += f" (+{len(affected) - 1})"
 
-        print(f"  {n:>3}  {nvd['id'].ljust(16)} {badge}  {cvss_txt}  {epss_txt}  {kev_txt}  {ransom_txt}  {stack_txt}{needs_txt}{found_txt}{_cell(product, prod_room)}")
+        print(f"  {n:>3}  {nvd['id'].ljust(16)} {tier_txt}{badge}  {cvss_txt}  {epss_txt}  {kev_txt}  {ransom_txt}  {stack_txt}{needs_txt}{found_txt}{_cell(product, prod_room)}")
 
+    if hidden:
+        distros = sorted({(r.get("version_confidence") or {}).get("distro") or "a distro" for r in hidden})
+        print()
+        info(f"{len(hidden)} more CVE(s) seen only on distro builds ({'; '.join(d.split(' (')[0] for d in distros)}) "
+             "aren't listed: their versions are usually backported, so most are likely fixed. "
+             "--all lists them; --json always has them.")
     if missing:
         print()
         warn("Not found or failed: " + ", ".join(missing))
+
+
+def lead_rows(result: dict) -> None:
+    """v0.14.0: the RCE lead rows under a CVE card: tier, RCE, exploit, version."""
+    t, rce, ex, ver = (result.get("tier") or {}), (result.get("rce") or {}), (result.get("exploit") or {}), \
+        (result.get("version_confidence") or {})
+    if not t:
+        return
+    if t.get("why"):
+        color = (BOLD, RED) if t["tier"] == "rce_lead" else (YELLOW,) if t["tier"] == "rce_watch" else (GREY,)
+        _row("Lead", paint(safe(t["why"]), *color))
+    _row("RCE", ("yes · " + safe(rce["why"])) if rce.get("rce") else paint("no", GREY))
+    words = {"active": "exploited in the wild", "public": "public exploit code", "none": "none known",
+             "unknown": "unknown (a source couldn't be read)"}
+    sources = "; ".join(f"{s['source']}" + (f" ({safe(s['detail'])})" if s.get("detail") else "")
+                        for s in ex.get("sources") or [])
+    _row("Exploit", words.get(ex.get("exploit"), "-") + (f" · {sources}" if sources else ""))
+    if ver.get("level"):
+        _row("Version", f"{ver['level'].replace('_', ' ')}" + (f" · {safe(ver['why'])}" if ver.get("why") else ""))
 
 
 # ---------------------------------------------------------------------------

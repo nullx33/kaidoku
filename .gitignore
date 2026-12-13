@@ -21,6 +21,7 @@ reports/
 cache/
 *.json
 !profile.example.json
+!tests/fixtures/**/*.json
 # Editors / OS
 .vscode/
 .idea/

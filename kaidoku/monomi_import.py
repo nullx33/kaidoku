@@ -12,6 +12,9 @@ def load(path: str) -> tuple[str, list[str], dict[str, list[dict]]]:
 
     found_on maps each CVE to where MONOMI saw it:
     {'CVE-2023-44487': [{'ip': '34.246.45.89', 'hosts': ['app.example.com']}], ...}
+    Since v0.14.0 each entry also carries the server's version_confidence
+    (MONOMI v1.36+: confirmed / distro_build / unverifiable, with why) when
+    the scan has one, for the RCE lead tiers (leads.py).
     CDN edge IPs are skipped: their CVEs belong to the CDN, not the target.
     So are IPs MONOMI labels "not_own" (v1.23.1): someone else's server, such
     as third-party hosting or a shared front door, whose CVEs belong to that
@@ -35,5 +38,8 @@ def load(path: str) -> tuple[str, list[str], dict[str, list[dict]]]:
         if d.get("shared_edge") or d.get("not_own"):
             continue
         for cve in d.get("vulns", []):
-            found_on.setdefault(cve.upper(), []).append({"ip": ip, "hosts": d.get("hosts", [])})
+            entry = {"ip": ip, "hosts": d.get("hosts", [])}
+            if isinstance(d.get("version_confidence"), dict):      # MONOMI v1.36+
+                entry["version_confidence"] = d["version_confidence"]
+            found_on.setdefault(cve.upper(), []).append(entry)
     return data.get("target", "unknown target"), list(found_on), found_on

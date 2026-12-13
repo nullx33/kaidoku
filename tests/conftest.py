@@ -26,3 +26,15 @@ def no_network(monkeypatch):
     monkeypatch.setattr(socket.socket, "sendto", blocked_sendto)
     yield
     assert not tried, f"test tried to reach the network: {sorted(set(tried))}"
+
+
+@pytest.fixture(autouse=True)
+def no_exploit_feeds(monkeypatch, tmp_path):
+    """v0.14.0: no test downloads the exploit indexes or CISA Vulnrichment, or
+    reads the real cache: by default every index is a fresh, empty copy and no
+    CVE has Vulnrichment data. Tests of the feeds themselves use their own."""
+    from kaidoku.sources import exploits
+    monkeypatch.setattr(exploits, "CACHE_DIR", str(tmp_path / "exploit-cache"))
+    monkeypatch.setattr(exploits, "load_all", lambda get=None: ({n: {} for n in exploits.INDEXES},
+                                                                {n: "cache" for n in exploits.INDEXES}))
+    monkeypatch.setattr(exploits, "vulnrichment", lambda cve, get=None, now=None: (None, True))
